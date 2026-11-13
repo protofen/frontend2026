@@ -32,6 +32,7 @@ type ResizeState = {
 };
 
 const MIN_SIZE = 30;
+const DRAG_THRESHOLD = 5;
 
 function Workspace({ presentation }: WorkspaceProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -101,13 +102,9 @@ function Workspace({ presentation }: WorkspaceProps) {
     if (event.button !== 0) return;
     if (!activeSlide) return;
 
-    event.preventDefault();
-
-    let idsForDrag = selectedIds;
-    if (!selectedIds.includes(objectId)) {
-      idsForDrag = event.shiftKey ? [...selectedIds, objectId] : [objectId];
-      setSelectedIds(idsForDrag);
-    }
+    const idsForDrag = selectedIds.includes(objectId)
+      ? selectedIds
+      : [objectId];
 
     const startPositions = new Map<string, { x: number; y: number }>();
     activeSlide.objects.forEach((obj) => {
@@ -128,14 +125,21 @@ function Workspace({ presentation }: WorkspaceProps) {
       const drag = dragStateRef.current;
       if (!drag) return;
 
+      const rawDx = moveEvent.clientX - drag.startClientX;
+      const rawDy = moveEvent.clientY - drag.startClientY;
+
+      if (!drag.moved) {
+        if (Math.abs(rawDx) < DRAG_THRESHOLD && Math.abs(rawDy) < DRAG_THRESHOLD) {
+          return;
+        }
+        drag.moved = true;
+      }
+
       const rect = containerRef.current?.getBoundingClientRect();
       const scale = rect && rect.width > 0 ? rect.width / 800 : 1;
 
-      const dx = (moveEvent.clientX - drag.startClientX) / scale;
-      const dy = (moveEvent.clientY - drag.startClientY) / scale;
-
-      if (!drag.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
-      drag.moved = true;
+      const dx = rawDx / scale;
+      const dy = rawDy / scale;
 
       const moves = Array.from(drag.startPositions.entries()).map(([id, pos]) => ({
         id,
