@@ -5,6 +5,8 @@ import styles from './SlideObject.module.css';
 type SlideObjectProps = {
   object: SlideObjectType;
   selected?: boolean;
+  dragOffset?: { dx: number; dy: number };
+  sizeOverride?: { width: number; height: number };
   onClick?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
   onMouseDown?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
   onResizeMouseDown?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
@@ -13,6 +15,8 @@ type SlideObjectProps = {
 function SlideObject({
   object,
   selected = false,
+  dragOffset,
+  sizeOverride,
   onClick,
   onMouseDown,
   onResizeMouseDown,
@@ -39,8 +43,11 @@ function SlideObject({
       style={{
         left: `${object.x}px`,
         top: `${object.y}px`,
-        width: `${object.width}px`,
-        height: `${object.height}px`,
+        width: `${sizeOverride?.width ?? object.width}px`,
+        height: `${sizeOverride?.height ?? object.height}px`,
+        transform: dragOffset
+          ? `translate(${dragOffset.dx}px, ${dragOffset.dy}px)`
+          : undefined,
       }}
       onClick={handleClick}
       onMouseDown={handleMouseDown}

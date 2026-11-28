@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import type { TextObject } from '../types/objects.js';
 import { dispatch } from '../editor.js';
 import { updateTextStyle } from '../functions/objects.js';
@@ -31,21 +30,9 @@ function clampFontSize(value: number): number {
 }
 
 function TextStylePanel({ slideId, object }: TextStylePanelProps) {
-  const [fontFamily, setFontFamily] = useState(object.fontFamily);
-  const [fontSize, setFontSize] = useState(object.fontSize);
-  const [fontColor, setFontColor] = useState(object.fontColor);
+  const { fontFamily, fontSize, fontColor } = object;
 
-  useEffect(() => {
-    setFontFamily(object.fontFamily);
-    setFontSize(object.fontSize);
-    setFontColor(object.fontColor);
-  }, [object.id, object.fontFamily, object.fontSize, object.fontColor]);
-
-  const apply = (
-    nextFontFamily: string,
-    nextFontSize: number,
-    nextFontColor: string
-  ) => {
+  const apply = (nextFontFamily: string, nextFontSize: number, nextFontColor: string) => {
     dispatch(updateTextStyle, {
       slideId,
       objectId: object.id,
@@ -56,18 +43,14 @@ function TextStylePanel({ slideId, object }: TextStylePanelProps) {
   };
 
   const handleFontFamilyChange = (value: string) => {
-    setFontFamily(value);
     apply(value, fontSize, fontColor);
   };
 
   const handleFontSizeChange = (value: number) => {
-    const clamped = clampFontSize(value);
-    setFontSize(clamped);
-    apply(fontFamily, clamped, fontColor);
+    apply(fontFamily, clampFontSize(value), fontColor);
   };
 
   const handleFontColorChange = (value: string) => {
-    setFontColor(value);
     apply(fontFamily, fontSize, value);
   };
 

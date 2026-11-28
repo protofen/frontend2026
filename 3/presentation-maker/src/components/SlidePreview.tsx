@@ -1,5 +1,6 @@
 import type { CSSProperties, MouseEvent, RefObject } from 'react';
 import type { Slide } from '../types/slide.js';
+import type { ObjectDragPreview, ObjectResizePreview } from '../types/interaction.js';
 import { SlideObject } from './SlideObject.js';
 import styles from './SlidePreview.module.css';
 
@@ -7,6 +8,8 @@ type SlidePreviewProps = {
   slide: Slide;
   selectedIds?: string[];
   containerRef?: RefObject<HTMLDivElement | null>;
+  dragPreview?: ObjectDragPreview | null;
+  resizePreview?: ObjectResizePreview | null;
   onObjectClick?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
   onObjectMouseDown?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
   onObjectResizeMouseDown?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
@@ -21,7 +24,7 @@ function getBackgroundStyle(slide: Slide): CSSProperties {
       return { backgroundColor: bg.color };
     case 'image':
       return {
-        backgroundImage: `url(${bg.imageUrl})`,
+        backgroundImage: `url(${bg.src})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       };
@@ -39,6 +42,8 @@ function SlidePreview({
   slide,
   selectedIds = [],
   containerRef,
+  dragPreview,
+  resizePreview,
   onObjectClick,
   onObjectMouseDown,
   onObjectResizeMouseDown,
@@ -60,6 +65,16 @@ function SlidePreview({
           key={obj.id}
           object={obj}
           selected={selectedIds.includes(obj.id)}
+          dragOffset={
+            dragPreview?.objectIds.includes(obj.id)
+              ? { dx: dragPreview.dx, dy: dragPreview.dy }
+              : undefined
+          }
+          sizeOverride={
+            resizePreview?.objectId === obj.id
+              ? { width: resizePreview.width, height: resizePreview.height }
+              : undefined
+          }
           onClick={onObjectClick}
           onMouseDown={onObjectMouseDown}
           onResizeMouseDown={onObjectResizeMouseDown}
