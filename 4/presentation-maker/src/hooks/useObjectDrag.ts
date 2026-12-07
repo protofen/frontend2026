@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import type { MouseEvent, RefObject } from 'react';
-import type { Slide } from '../types/slide';
-import type { ObjectDragPreview } from '../types/interaction';
-import { moveObjects } from '../store/slices/presentationSlice';
-import { useAppDispatch } from '../store/hooks';
-import { usePointerDrag } from './usePointerDrag';
+import type { Slide } from '../types/slide.js';
+import type { ObjectDragPreview } from '../types/interaction.js';
+import { useAppDispatch } from '../store/hooks.js';
+import { moveObjects } from '../store/slices/presentationSlice.js';
+import { usePointerDrag } from './usePointerDrag.js';
 
 const DRAG_THRESHOLD = 5;
 
@@ -34,9 +34,9 @@ function useObjectDrag({
   containerRef,
   onDragEnd,
 }: UseObjectDragParams): ObjectDrag {
-  const dispatch = useAppDispatch();
   const [dragPreview, setDragPreview] = useState<ObjectDragPreview | null>(null);
   const sessionRef = useRef<DragSession | null>(null);
+  const dispatch = useAppDispatch();
 
   const beginDrag = usePointerDrag(containerRef, {
     onMove: (move) => {
@@ -67,16 +67,14 @@ function useObjectDrag({
       sessionRef.current = null;
 
       if (session?.moved) {
-        dispatch(
-          moveObjects({
-            slideId: session.slideId,
-            moves: Array.from(session.startPositions.entries()).map(([id, position]) => ({
-              id,
-              x: position.x + session.dx,
-              y: position.y + session.dy,
-            })),
-          })
-        );
+        dispatch(moveObjects({
+          slideId: session.slideId,
+          moves: Array.from(session.startPositions.entries()).map(([id, position]) => ({
+            id,
+            x: position.x + session.dx,
+            y: position.y + session.dy,
+          })),
+        }));
         onDragEnd?.();
       }
 

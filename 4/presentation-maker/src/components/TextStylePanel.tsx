@@ -1,64 +1,111 @@
-import { useSelector } from 'react-redux';
-import type { RootState } from '../store';
-import { useAppDispatch } from '../store/hooks';
-import { updateTextStyle, removeObjects } from '../store/slices/presentationSlice';
-import { Button } from './Button';
+import type { TextObject } from '../types/objects.js';
+import { useAppDispatch } from '../store/hooks.js';
+import { updateTextStyle } from '../store/slices/presentationSlice.js';
+import { Button } from './Button.js';
 import styles from './TextStylePanel.module.css';
 
-type Props = {
+type TextStylePanelProps = {
   slideId: string;
-  objectId: string;
-  onDelete: () => void;
+  object: TextObject;
 };
 
-function TextStylePanel({ slideId, objectId }: Props) {
-  const dispatch = useAppDispatch();
-  const presentation = useSelector((state: RootState) => state.presentation.presentation);
-  const slide = presentation?.slides.find((s) => s.id === slideId);
-  const obj = slide?.objects.find((o) => o.id === objectId);
+const FONTS = [
+  'Arial',
+  'Times New Roman',
+  'Georgia',
+  'Verdana',
+  'Courier New',
+  'Tahoma',
+  'Trebuchet MS',
+  'Comic Sans MS',
+];
 
-  if (!obj || obj.type !== 'text') return null;
+const MIN_FONT_SIZE = 8;
+const MAX_FONT_SIZE = 200;
+
+function clampFontSize(value: number): number {
+  if (Number.isNaN(value)) return MIN_FONT_SIZE;
+  const rounded = Math.round(value);
+  return Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, rounded));
+}
+
+function TextStylePanel({ slideId, object }: TextStylePanelProps) {
+  const dispatch = useAppDispatch();
+  const { fontFamily, fontSize, fontColor } = object;
+
+  const apply = (nextFontFamily: string, nextFontSize: number, nextFontColor: string) => {
+    dispatch(updateTextStyle({
+      slideId,
+      objectId: object.id,
+      fontFamily: nextFontFamily,
+      fontSize: nextFontSize,
+      fontColor: nextFontColor,
+    }));
+  };
+
+  const handleFontFamilyChange = (value: string) => {
+    apply(value, fontSize, fontColor);
+  };
+
+  const handleFontSizeChange = (value: number) => {
+    apply(fontFamily, clampFontSize(value), fontColor);
+  };
+
+  const handleFontColorChange = (value: string) => {
+    apply(fontFamily, fontSize, value);
+  };
+
+  const fontsToShow = FONTS.includes(fontFamily)
+    ? FONTS
+    : [fontFamily, ...FONTS];
 
   return (
     <div className={styles.panel}>
-      <h3>Стиль текста</h3>
+      <h3>Свойства текста</h3>
       <label>
-        Шрифт
+        Шрифт:
         <select
           className={styles.select}
-          value={obj.fontFamily}
-          onChange={(e) =>
-            dispatch(updateTextStyle({ slideId, objectId, fontFamily: e.target.value, fontSize: obj.fontSize, fontColor: obj.fontColor }))
-          }
+          value={fontFamily}
+          onChange={(e) => handleFontFamilyChange(e.target.value)}
         >
-          <option value="Arial">Arial</option>
-          <option value="Times New Roman">Times New Roman</option>
-          <option value="Courier New">Courier New</option>
+          {fontsToShow.map((font) => (
+            <option key={font} value={font}>
+              {font}
+            </option>
+          ))}
         </select>
       </label>
       <label>
-        Размер
-        <input
-          type="number"
-          className={styles.number}
-          value={obj.fontSize}
-          onChange={(e) =>
-            dispatch(updateTextStyle({ slideId, objectId, fontFamily: obj.fontFamily, fontSize: Number(e.target.value), fontColor: obj.fontColor }))
-          }
-        />
+        Размер шрифта:
+        <div className={styles.sizeRow}>
+          <Button
+            text="-"
+            onClick={() => handleFontSizeChange(fontSize - 1)}
+          />
+          <input
+            className={styles.number}
+            type="number"
+            min={MIN_FONT_SIZE}
+            max={MAX_FONT_SIZE}
+            value={fontSize}
+            onChange={(e) => handleFontSizeChange(Number(e.target.value))}
+          />
+          <Button
+            text="+"
+            onClick={() => handleFontSizeChange(fontSize + 1)}
+          />
+        </div>
       </label>
       <label>
-        Цвет
+        Цвет шрифта:
         <input
-          type="color"
           className={styles.color}
-          value={obj.fontColor}
-          onChange={(e) =>
-            dispatch(updateTextStyle({ slideId, objectId, fontFamily: obj.fontFamily, fontSize: obj.fontSize, fontColor: e.target.value }))
-          }
+          type="color"
+          value={fontColor}
+          onChange={(e) => handleFontColorChange(e.target.value)}
         />
       </label>
-      <Button text="Удалить объект" onClick={() => dispatch(removeObjects({ slideId, objectIds: [objectId] }))} />
     </div>
   );
 }

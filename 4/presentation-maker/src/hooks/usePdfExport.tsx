@@ -3,8 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
-import type { Presentation } from '../types/presentation';
-import { SlidePreview } from '../components/SlidePreview';
+import type { Presentation } from '../types/presentation.js';
+import { SlidePreview } from '../components/SlidePreview.js';
 
 const SLIDE_WIDTH = 800;
 const SLIDE_HEIGHT = 600;

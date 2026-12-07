@@ -1,49 +1,85 @@
-import type { Slide } from '../types/slide';
+import type { CSSProperties, MouseEvent, RefObject } from 'react';
+import type { Slide } from '../types/slide.js';
+import type { ObjectDragPreview, ObjectResizePreview } from '../types/interaction.js';
+import { SlideObject } from './SlideObject.js';
 import styles from './SlidePreview.module.css';
 
-type Props = {
+type SlidePreviewProps = {
   slide: Slide;
-  isSmall?: boolean;
-  isFullscreen?: boolean;
+  selectedIds?: string[];
+  containerRef?: RefObject<HTMLDivElement | null>;
+  dragPreview?: ObjectDragPreview | null;
+  resizePreview?: ObjectResizePreview | null;
+  onObjectClick?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
+  onObjectMouseDown?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
+  onObjectResizeMouseDown?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
+  onContainerClick?: () => void;
 };
 
-function getBackgroundStyle(background: Slide['background']) {
-  if (background.type === 'color') return { backgroundColor: background.color };
-  if (background.type === 'image') return { backgroundImage: `url(${background.src})`, backgroundSize: 'cover' };
-  if (background.type === 'gradient') {
-    const direction = background.mode === 'linear' ? `${background.angle || 0}deg` : 'circle';
-    return { background: `${background.mode}-gradient(${direction}, ${background.colors.join(', ')})` };
+function getBackgroundStyle(slide: Slide): CSSProperties {
+  const bg = slide.background;
+
+  switch (bg.type) {
+    case 'color':
+      return { backgroundColor: bg.color };
+    case 'image':
+      return {
+        backgroundImage: `url(${bg.src})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      };
+    case 'gradient':
+      return {
+        backgroundImage: `linear-gradient(${bg.angle ?? 0}deg, ${bg.colors.join(', ')})`,
+      };
+    case 'none':
+    default:
+      return {};
   }
-  return {};
 }
 
-function SlidePreview({ slide, isSmall, isFullscreen }: Props) {
-  const className = `${styles.slide} ${isSmall ? styles.small : ''} ${isFullscreen ? styles.fullscreen : ''}`;
+function SlidePreview({
+  slide,
+  selectedIds = [],
+  containerRef,
+  dragPreview,
+  resizePreview,
+  onObjectClick,
+  onObjectMouseDown,
+  onObjectResizeMouseDown,
+  onContainerClick,
+}: SlidePreviewProps) {
+  const handleContainerClick = () => {
+    onContainerClick?.();
+  };
 
   return (
-    <div className={className} style={getBackgroundStyle(slide.background)}>
-      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-        {slide.objects.map((obj) => (
-          <div
-            key={obj.id}
-            style={{
-              position: 'absolute',
-              left: obj.x,
-              top: obj.y,
-              width: obj.width,
-              height: obj.height,
-            }}
-          >
-            {obj.type === 'text' ? (
-              <div style={{ width: '100%', height: '100%', fontFamily: obj.fontFamily, fontSize: obj.fontSize, color: obj.fontColor }}>
-                {obj.content}
-              </div>
-            ) : (
-              <img src={obj.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-            )}
-          </div>
-        ))}
-      </div>
+    <div
+      ref={containerRef}
+      className={styles.slide}
+      style={getBackgroundStyle(slide)}
+      onClick={handleContainerClick}
+    >
+      {slide.objects.map((obj) => (
+        <SlideObject
+          key={obj.id}
+          object={obj}
+          selected={selectedIds.includes(obj.id)}
+          dragOffset={
+            dragPreview?.objectIds.includes(obj.id)
+              ? { dx: dragPreview.dx, dy: dragPreview.dy }
+              : undefined
+          }
+          sizeOverride={
+            resizePreview?.objectId === obj.id
+              ? { width: resizePreview.width, height: resizePreview.height }
+              : undefined
+          }
+          onClick={onObjectClick}
+          onMouseDown={onObjectMouseDown}
+          onResizeMouseDown={onObjectResizeMouseDown}
+        />
+      ))}
     </div>
   );
 }

@@ -1,6 +1,7 @@
-import { configureStore } from '@reduxjs/toolkit';
-import presentationReducer, { setPresentation } from './slices/presentationSlice';
-import historyReducer, { pushHistory } from './slices/historySlice';
+import { configureStore, type ThunkAction, type UnknownAction } from '@reduxjs/toolkit';
+import presentationReducer from './slices/presentationSlice.js';
+import historyReducer from './slices/historySlice.js';
+import { historyListener } from './historyMiddleware.js';
 
 export const store = configureStore({
   reducer: {
@@ -8,22 +9,9 @@ export const store = configureStore({
     history: historyReducer,
   },
   middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().concat((storeApi) => (next) => (action) => {
-      const stateBefore = storeApi.getState().presentation.presentation;
-      const result = next(action);
-      const stateAfter = storeApi.getState().presentation.presentation;
-
-      if (
-        stateAfter !== stateBefore &&
-        stateBefore !== null &&
-        !action.type.startsWith('history/')
-      ) {
-        storeApi.dispatch(pushHistory(stateBefore));
-      }
-
-      return result;
-    }),
+    getDefaultMiddleware().prepend(historyListener.middleware),
 });
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
+export type AppThunk<R = void> = ThunkAction<R, RootState, unknown, UnknownAction>;

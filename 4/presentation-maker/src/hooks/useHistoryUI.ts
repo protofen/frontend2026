@@ -1,9 +1,8 @@
 import { useCallback, useEffect } from 'react';
 import { useSelector } from 'react-redux';
-import type { RootState } from '../store';
-import { useAppDispatch } from '../store/hooks';
-import { undo, redo } from '../store/slices/historySlice';
-import { setPresentation } from '../store/slices/presentationSlice';
+import { useAppDispatch } from '../store/hooks.js';
+import { undoPresentation, redoPresentation } from '../store/thunks.js';
+import { getCanUndo, getCanRedo } from '../store/slices/selectors.js';
 
 type HistoryUI = {
   canUndo: boolean;
@@ -14,12 +13,16 @@ type HistoryUI = {
 
 function useHistoryUI(): HistoryUI {
   const dispatch = useAppDispatch();
-  const canUndo = useSelector((state: RootState) => state.history.canUndo);
-  const canRedo = useSelector((state: RootState) => state.history.canRedo);
-  
-  const past = useSelector((state: RootState) => state.history.past);
-  const future = useSelector((state: RootState) => state.history.future);
-  const presentation = useSelector((state: RootState) => state.presentation.presentation);
+  const canUndo = useSelector(getCanUndo);
+  const canRedo = useSelector(getCanRedo);
+
+  const onUndo = useCallback(() => {
+    dispatch(undoPresentation());
+  }, [dispatch]);
+
+  const onRedo = useCallback(() => {
+    dispatch(redoPresentation());
+  }, [dispatch]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -30,14 +33,13 @@ function useHistoryUI(): HistoryUI {
 
       if (key === 'z' && !event.shiftKey) {
         event.preventDefault();
-        if (past.length > 0) dispatch(undo());
+        onUndo();
         return;
       }
 
       if ((key === 'z' && event.shiftKey) || key === 'y') {
         event.preventDefault();
-        if (future.length > 0) dispatch(redo());
-        return;
+        onRedo();
       }
     };
 
@@ -45,26 +47,7 @@ function useHistoryUI(): HistoryUI {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [dispatch, past, future]);
-
-  // Синхронизация состояния при Undo/Redo
-  // ВАЖНО: Чтобы это работало, при каждом изменении презентации мы должны сохранять
-  // предыдущее состояние в history.past (об этом ниже)
-  useEffect(() => {
-    if (!presentation) return;
-    
-    // Если мы делаем undo, мы должны взять последнее состояние из past
-    // (этот код предполагает, что мы делаем это в middleware или компоненте)
-    // В реальном приложении лучше использовать middleware для сохранения истории.
-  }, [presentation]);
-
-  const onUndo = useCallback(() => {
-    if (past.length > 0) dispatch(undo());
-  }, [dispatch, past]);
-
-  const onRedo = useCallback(() => {
-    if (future.length > 0) dispatch(redo());
-  }, [dispatch, future]);
+  }, [onUndo, onRedo]);
 
   return { canUndo, canRedo, onUndo, onRedo };
 }

@@ -1,86 +1,115 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import type { MouseEvent } from 'react';
 import { useSelector } from 'react-redux';
-import type { RootState } from '../store';
-import { useAppDispatch } from '../store/hooks';
-import { removeObjects, clearSelection } from '../store/slices/presentationSlice';
-import { useObjectDrag } from '../hooks/useObjectDrag';
-import { useObjectResize } from '../hooks/useObjectResize';
-import { useClickSuppression } from '../hooks/useClickSuppression';
-import { SlideObject } from './SlideObject';
-import { SlideProperties } from './SlideProperties';
-import { TextStylePanel } from './TextStylePanel';
+import type { TextObject } from '../types/objects.js';
+import { useAppDispatch } from '../store/hooks.js';
+import {
+  clearSelection,
+  removeObjects,
+  selectObject,
+  toggleSelectObject,
+} from '../store/slices/presentationSlice.js';
+import { getActiveSlide, getSelectedObjectIds } from '../store/slices/selectors.js';
+import { useClickSuppression } from '../hooks/useClickSuppression.js';
+import { useObjectDrag } from '../hooks/useObjectDrag.js';
+import { useObjectResize } from '../hooks/useObjectResize.js';
+import { SlidePreview } from './SlidePreview.js';
+import { SlideProperties } from './SlideProperties.js';
+import { TextStylePanel } from './TextStylePanel.js';
 import styles from './Workspace.module.css';
 
 function Workspace() {
-  const presentation = useSelector((state: RootState) => state.presentation.presentation);
-  const activeSlideId = useSelector((state: RootState) => state.presentation.activeSlideId);
-  const selectedIds = useSelector((state: RootState) => state.presentation.selectedObjectIds);
   const dispatch = useAppDispatch();
+  const activeSlide = useSelector(getActiveSlide);
+  const selectedIds = useSelector(getSelectedObjectIds);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
-  const containerRef = useRef<HTMLDivElement>(null);
   const { suppressNextClick, consumeSuppressedClick } = useClickSuppression();
-
-  const slide = presentation?.slides.find((s) => s.id === activeSlideId);
-
   const { onObjectMouseDown, dragPreview } = useObjectDrag({
-    slide,
+    slide: activeSlide ?? undefined,
     selectedIds,
     containerRef,
     onDragEnd: suppressNextClick,
   });
-
   const { onObjectResizeMouseDown, resizePreview } = useObjectResize({
-    slide,
+    slide: activeSlide ?? undefined,
     containerRef,
     onResizeEnd: suppressNextClick,
   });
 
-  if (!presentation || !slide) {
-    return <div className={styles.workspace}>Нет активного слайда</div>;
-  }
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+      if (selectedIds.length === 0) return;
+      if (!activeSlide) return;
 
-  const handleCanvasClick = () => {
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
+
+      event.preventDefault();
+      dispatch(
+        removeObjects({
+          slideId: activeSlide.id,
+          objectIds: selectedIds,
+        })
+      );
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [selectedIds, activeSlide, dispatch]);
+
+  const handleObjectClick = (objectId: string, event: MouseEvent<HTMLElement>) => {
+    if (consumeSuppressedClick()) return;
+
+    if (event.shiftKey) {
+      dispatch(toggleSelectObject(objectId));
+    } else {
+      dispatch(selectObject(objectId));
+    }
+  };
+
+  const handleContainerClick = () => {
     if (consumeSuppressedClick()) return;
     dispatch(clearSelection());
   };
 
-  const handleDelete = () => {
-    if (selectedIds.length > 0) {
-      dispatch(removeObjects({ slideId: slide.id, objectIds: selectedIds }));
-    }
-  };
+  if (!activeSlide) {
+    return <div className={styles.workspace}>Нет активного слайда</div>;
+  }
 
-  const isTextSelected = slide.objects.some(
-    (obj) => obj.type === 'text' && selectedIds.includes(obj.id)
-  );
+  const selectedObject =
+    selectedIds.length === 1
+      ? activeSlide.objects.find((obj) => obj.id === selectedIds[0])
+      : undefined;
+
+  const textObject: TextObject | null =
+    selectedObject && selectedObject.type === 'text' ? selectedObject : null;
+
+  const hasSelection = selectedIds.length > 0;
 
   return (
     <div className={styles.workspace}>
-      <div className={styles.canvas} ref={containerRef} onClick={handleCanvasClick}>
-        <div style={{ position: 'relative', width: 800, height: 600, backgroundColor: '#fff', overflow: 'hidden' }}>
-          {slide.objects.map((obj) => (
-            <SlideObject
-              key={obj.id}
-              object={obj}
-              isSelected={selectedIds.includes(obj.id)}
-              dragPreview={dragPreview}
-              resizePreview={resizePreview}
-              onMouseDown={onObjectMouseDown}
-              onResizeMouseDown={onObjectResizeMouseDown}
-            />
-          ))}
-        </div>
+      <div className={styles.canvas}>
+        <SlidePreview
+          slide={activeSlide}
+          selectedIds={selectedIds}
+          containerRef={containerRef}
+          dragPreview={dragPreview}
+          resizePreview={resizePreview}
+          onObjectClick={handleObjectClick}
+          onObjectMouseDown={onObjectMouseDown}
+          onObjectResizeMouseDown={onObjectResizeMouseDown}
+          onContainerClick={handleContainerClick}
+        />
       </div>
-      {selectedIds.length > 0 ? (
-        isTextSelected ? (
-          <TextStylePanel slideId={slide.id} objectId={selectedIds[0]} onDelete={handleDelete} />
-        ) : (
-          <div style={{ width: 220, padding: 12, borderLeft: '1px solid #ccc' }}>
-            <button onClick={handleDelete}>Удалить</button>
-          </div>
-        )
+      {textObject ? (
+        <TextStylePanel slideId={activeSlide.id} object={textObject} />
       ) : (
-        <SlideProperties slideId={slide.id} />
+        <SlideProperties slide={activeSlide} hasSelection={hasSelection} />
       )}
     </div>
   );

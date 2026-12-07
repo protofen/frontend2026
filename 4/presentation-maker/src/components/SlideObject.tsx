@@ -1,68 +1,80 @@
 import type { MouseEvent } from 'react';
-import type { SlideObject as SlideObjectType } from '../types/objects';
-import type { ObjectDragPreview, ObjectResizePreview } from '../types/interaction';
+import type { SlideObject as SlideObjectType } from '../types/objects.js';
 import styles from './SlideObject.module.css';
 
-type Props = {
+type SlideObjectProps = {
   object: SlideObjectType;
-  isSelected: boolean;
-  dragPreview: ObjectDragPreview | null;
-  resizePreview: ObjectResizePreview | null;
-  onMouseDown: (id: string, e: MouseEvent) => void;
-  onResizeMouseDown: (id: string, e: MouseEvent) => void;
+  selected?: boolean;
+  dragOffset?: { dx: number; dy: number };
+  sizeOverride?: { width: number; height: number };
+  onClick?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
+  onMouseDown?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
+  onResizeMouseDown?: (objectId: string, event: MouseEvent<HTMLElement>) => void;
 };
 
-function SlideObject({ object, isSelected, dragPreview, resizePreview, onMouseDown, onResizeMouseDown }: Props) {
-  let x = object.x;
-  let y = object.y;
-  let width = object.width;
-  let height = object.height;
+function SlideObject({
+  object,
+  selected = false,
+  dragOffset,
+  sizeOverride,
+  onClick,
+  onMouseDown,
+  onResizeMouseDown,
+}: SlideObjectProps) {
+  const handleClick = (event: MouseEvent<HTMLElement>) => {
+    event.stopPropagation();
+    onClick?.(object.id, event);
+  };
 
-  if (dragPreview && dragPreview.objectIds.includes(object.id)) {
-    x += dragPreview.dx;
-    y += dragPreview.dy;
-  }
+  const handleMouseDown = (event: MouseEvent<HTMLElement>) => {
+    event.stopPropagation();
+    onMouseDown?.(object.id, event);
+  };
 
-  if (resizePreview && resizePreview.objectId === object.id) {
-    width = resizePreview.width;
-    height = resizePreview.height;
-  }
-
-  const style = {
-    left: x,
-    top: y,
-    width,
-    height,
+  const handleResizeMouseDown = (event: MouseEvent<HTMLElement>) => {
+    event.stopPropagation();
+    event.preventDefault();
+    onResizeMouseDown?.(object.id, event);
   };
 
   return (
     <div
-      className={`${styles.wrapper} ${isSelected ? styles.selected : ''}`}
-      style={style}
-      onMouseDown={(e) => onMouseDown(object.id, e)}
+      className={`${styles.wrapper} ${selected ? styles.selected : ''}`}
+      style={{
+        left: `${object.x}px`,
+        top: `${object.y}px`,
+        width: `${sizeOverride?.width ?? object.width}px`,
+        height: `${sizeOverride?.height ?? object.height}px`,
+        transform: dragOffset
+          ? `translate(${dragOffset.dx}px, ${dragOffset.dy}px)`
+          : undefined,
+      }}
+      onClick={handleClick}
+      onMouseDown={handleMouseDown}
     >
       {object.type === 'text' ? (
         <div
           className={styles.text}
           style={{
             fontFamily: object.fontFamily,
-            fontSize: object.fontSize,
+            fontSize: `${object.fontSize}px`,
             color: object.fontColor,
           }}
         >
           {object.content}
         </div>
       ) : (
-        <img className={styles.image} src={object.url} alt="" draggable={false} />
+        <img
+          src={object.url}
+          alt=""
+          draggable={false}
+          className={styles.image}
+        />
       )}
-
-      {isSelected && (
+      {selected && (
         <div
           className={styles.handle}
-          onMouseDown={(e) => {
-            e.stopPropagation();
-            onResizeMouseDown(object.id, e);
-          }}
+          onMouseDown={handleResizeMouseDown}
         />
       )}
     </div>

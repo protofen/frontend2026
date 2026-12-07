@@ -1,18 +1,17 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { Presentation } from '../../types/presentation';
-import {
-  updatePresentationName as updateNameFn,
-} from '../../functions/presentation';
+import type { Presentation } from '../../types/presentation.js';
+import { updatePresentationName as updateNameFn } from '../../functions/presentation.js';
 import {
   addSlide as addSlideFn,
   removeSlides as removeSlidesFn,
   moveSlide as moveSlideFn,
+  setActiveSlide as setActiveSlideFn,
   duplicateSlide as duplicateSlideFn,
   setBackgroundColor as setBgColorFn,
   setBackgroundImage as setBgImageFn,
   setBackgroundGradient as setBgGradientFn,
   clearBackground as clearBgFn,
-} from '../../functions/slide';
+} from '../../functions/slide.js';
 import {
   addText as addTextFn,
   addImage as addImageFn,
@@ -20,25 +19,31 @@ import {
   moveObjects as moveObjectsFn,
   resizeObjects as resizeObjectsFn,
   updateTextStyle as updateTextStyleFn,
-} from '../../functions/objects';
+} from '../../functions/objects.js';
 
 export interface PresentationState {
   presentation: Presentation | null;
-  activeSlideId: string | null;
   selectedObjectIds: string[];
-  canUndo: boolean;
-  canRedo: boolean;
   isPreviewMode: boolean;
 }
 
 const initialState: PresentationState = {
   presentation: null,
-  activeSlideId: null,
   selectedObjectIds: [],
-  canUndo: false,
-  canRedo: false,
   isPreviewMode: false,
 };
+
+function applyModifier(
+  state: PresentationState,
+  modifier: (presentation: Presentation) => Presentation
+): void {
+  if (!state.presentation) return;
+  const prevActiveSlideId = state.presentation.activeSlideId;
+  state.presentation = modifier(state.presentation);
+  if (state.presentation.activeSlideId !== prevActiveSlideId) {
+    state.selectedObjectIds = [];
+  }
+}
 
 const presentationSlice = createSlice({
   name: 'presentation',
@@ -46,12 +51,18 @@ const presentationSlice = createSlice({
   reducers: {
     setPresentation: (state, action: PayloadAction<Presentation>) => {
       state.presentation = action.payload;
-      state.activeSlideId = action.payload.activeSlideId || action.payload.slides[0]?.id || null;
       state.selectedObjectIds = [];
     },
-    setActiveSlide: (state, action: PayloadAction<string>) => {
-      state.activeSlideId = action.payload;
+    restorePresentation: (state, action: PayloadAction<Presentation>) => {
+      state.presentation = action.payload;
       state.selectedObjectIds = [];
+    },
+    setPreviewMode: (state, action: PayloadAction<boolean>) => {
+      state.isPreviewMode = action.payload;
+    },
+
+    selectObject: (state, action: PayloadAction<string>) => {
+      state.selectedObjectIds = [action.payload];
     },
     toggleSelectObject: (state, action: PayloadAction<string>) => {
       const index = state.selectedObjectIds.indexOf(action.payload);
@@ -61,159 +72,117 @@ const presentationSlice = createSlice({
         state.selectedObjectIds.splice(index, 1);
       }
     },
-    setSelectedObjects: (state, action: PayloadAction<string[]>) => {
-      state.selectedObjectIds = action.payload;
-    },
     clearSelection: (state) => {
       state.selectedObjectIds = [];
     },
-    setCanUndo: (state, action: PayloadAction<boolean>) => {
-      state.canUndo = action.payload;
-    },
-    setCanRedo: (state, action: PayloadAction<boolean>) => {
-      state.canRedo = action.payload;
-    },
-    setPreviewMode: (state, action: PayloadAction<boolean>) => {
-      state.isPreviewMode = action.payload;
-    },
 
     updatePresentationName: (state, action: PayloadAction<string>) => {
-      if (!state.presentation) return;
-      state.presentation = updateNameFn(state.presentation, action.payload);
+      applyModifier(state, (p) => updateNameFn(p, action.payload));
     },
-    addSlide: (state, action: PayloadAction<{ slideName?: string } | undefined>) => {
-      if (!state.presentation) return;
-      state.presentation = addSlideFn(state.presentation, action.payload?.slideName);
-      state.activeSlideId = state.presentation.activeSlideId;
-      state.selectedObjectIds = [];
+    addSlide: (state, action: PayloadAction<{ slideName?: string }>) => {
+      applyModifier(state, (p) => addSlideFn(p, action.payload.slideName));
     },
     removeSlides: (state, action: PayloadAction<{ slideIds: string[] }>) => {
-      if (!state.presentation) return;
-      state.presentation = removeSlidesFn(state.presentation, action.payload.slideIds);
-      state.activeSlideId = state.presentation.activeSlideId;
-      state.selectedObjectIds = [];
+      applyModifier(state, (p) => removeSlidesFn(p, action.payload.slideIds));
     },
     moveSlide: (state, action: PayloadAction<{ slideId: string; newIndex: number }>) => {
-      if (!state.presentation) return;
-      state.presentation = moveSlideFn(
-        state.presentation,
-        action.payload.slideId,
-        action.payload.newIndex
+      applyModifier(state, (p) =>
+        moveSlideFn(p, action.payload.slideId, action.payload.newIndex)
       );
     },
+    setActiveSlide: (state, action: PayloadAction<string>) => {
+      applyModifier(state, (p) => setActiveSlideFn(p, action.payload));
+    },
     duplicateSlide: (state, action: PayloadAction<{ slideId: string }>) => {
-      if (!state.presentation) return;
-      state.presentation = duplicateSlideFn(state.presentation, action.payload.slideId);
-      state.activeSlideId = state.presentation.activeSlideId;
-      state.selectedObjectIds = [];
+      applyModifier(state, (p) => duplicateSlideFn(p, action.payload.slideId));
     },
 
-    setBackgroundColor: (state, action: PayloadAction<{ slideId: string; color: string }>) => {
-      if (!state.presentation) return;
-      state.presentation = setBgColorFn(state.presentation, action.payload);
+    setBackgroundColor: (
+      state,
+      action: PayloadAction<Parameters<typeof setBgColorFn>[1]>
+    ) => {
+      applyModifier(state, (p) => setBgColorFn(p, action.payload));
     },
-    setBackgroundImage: (state, action: PayloadAction<{ slideId: string; src: string }>) => {
-      if (!state.presentation) return;
-      state.presentation = setBgImageFn(state.presentation, action.payload);
+    setBackgroundImage: (
+      state,
+      action: PayloadAction<Parameters<typeof setBgImageFn>[1]>
+    ) => {
+      applyModifier(state, (p) => setBgImageFn(p, action.payload));
     },
     setBackgroundGradient: (
       state,
-      action: PayloadAction<{
-        slideId: string;
-        colors: string[];
-        angle: number;
-        mode: 'linear' | 'radial';
-      }>
+      action: PayloadAction<Parameters<typeof setBgGradientFn>[1]>
     ) => {
-      if (!state.presentation) return;
-      state.presentation = setBgGradientFn(state.presentation, action.payload);
+      applyModifier(state, (p) => setBgGradientFn(p, action.payload));
     },
-    clearBackground: (state, action: PayloadAction<{ slideId: string }>) => {
-      if (!state.presentation) return;
-      state.presentation = clearBgFn(state.presentation, action.payload);
+    clearBackground: (
+      state,
+      action: PayloadAction<Parameters<typeof clearBgFn>[1]>
+    ) => {
+      applyModifier(state, (p) => clearBgFn(p, action.payload));
     },
 
-    addText: (
-      state,
-      action: PayloadAction<{
-        slideId: string;
-        content: string;
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-        fontFamily: string;
-        fontSize: number;
-        fontColor: string;
-      }>
-    ) => {
-      if (!state.presentation) return;
-      state.presentation = addTextFn(state.presentation, action.payload);
+    addText: (state, action: PayloadAction<Parameters<typeof addTextFn>[1]>) => {
+      applyModifier(state, (p) => addTextFn(p, action.payload));
     },
-    addImage: (
-      state,
-      action: PayloadAction<{
-        slideId: string;
-        imageUrl: string;
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-      }>
-    ) => {
-      if (!state.presentation) return;
-      state.presentation = addImageFn(state.presentation, action.payload);
+    addImage: (state, action: PayloadAction<Parameters<typeof addImageFn>[1]>) => {
+      applyModifier(state, (p) => addImageFn(p, action.payload));
     },
     removeObjects: (
       state,
-      action: PayloadAction<{ slideId: string; objectIds: string[] }>
+      action: PayloadAction<Parameters<typeof removeObjectsFn>[1]>
     ) => {
-      if (!state.presentation) return;
-      state.presentation = removeObjectsFn(state.presentation, action.payload);
-      state.selectedObjectIds = [];
+      applyModifier(state, (p) => removeObjectsFn(p, action.payload));
+      const removed = new Set(action.payload.objectIds);
+      state.selectedObjectIds = state.selectedObjectIds.filter((id) => !removed.has(id));
     },
     moveObjects: (
       state,
-      action: PayloadAction<{ slideId: string; moves: { id: string; x: number; y: number }[] }>
+      action: PayloadAction<Parameters<typeof moveObjectsFn>[1]>
     ) => {
-      if (!state.presentation) return;
-      state.presentation = moveObjectsFn(state.presentation, action.payload);
+      applyModifier(state, (p) => moveObjectsFn(p, action.payload));
     },
     resizeObjects: (
       state,
-      action: PayloadAction<{
-        slideId: string;
-        resizes: { id: string; width: number; height: number }[];
-      }>
+      action: PayloadAction<Parameters<typeof resizeObjectsFn>[1]>
     ) => {
-      if (!state.presentation) return;
-      state.presentation = resizeObjectsFn(state.presentation, action.payload);
+      applyModifier(state, (p) => resizeObjectsFn(p, action.payload));
     },
     updateTextStyle: (
       state,
-      action: PayloadAction<{
-        slideId: string;
-        objectId: string;
-        fontFamily: string;
-        fontSize: number;
-        fontColor: string;
-      }>
+      action: PayloadAction<Parameters<typeof updateTextStyleFn>[1]>
     ) => {
-      if (!state.presentation) return;
-      state.presentation = updateTextStyleFn(state.presentation, action.payload);
+      applyModifier(state, (p) => updateTextStyleFn(p, action.payload));
     },
   },
 });
 
 export const {
   setPresentation,
-  setActiveSlide,
-  toggleSelectObject,
-  setSelectedObjects,
-  clearSelection,
-  setCanUndo,
-  setCanRedo,
+  restorePresentation,
   setPreviewMode,
+  selectObject,
+  toggleSelectObject,
+  clearSelection,
+  updatePresentationName,
+  addSlide,
+  removeSlides,
+  moveSlide,
+  setActiveSlide,
+  duplicateSlide,
+  setBackgroundColor,
+  setBackgroundImage,
+  setBackgroundGradient,
+  clearBackground,
+  addText,
+  addImage,
+  removeObjects,
+  moveObjects,
+  resizeObjects,
+  updateTextStyle,
+} = presentationSlice.actions;
+
+export const undoableActions = [
   updatePresentationName,
   addSlide,
   removeSlides,
@@ -229,6 +198,6 @@ export const {
   moveObjects,
   resizeObjects,
   updateTextStyle,
-} = presentationSlice.actions;
+];
 
 export default presentationSlice.reducer;

@@ -1,38 +1,43 @@
-import { useSelector } from 'react-redux';
-import type { RootState } from '../store';
-import { useAppDispatch } from '../store/hooks';
-import { removeSlides, setActiveSlide } from '../store/slices/presentationSlice';
-import { SlidePreview } from './SlidePreview';
+import type { Presentation } from '../types/presentation.js';
+import { useAppDispatch } from '../store/hooks.js';
+import { setActiveSlide, removeSlides } from '../store/slices/presentationSlice.js';
+import { SlidePreview } from './SlidePreview.js';
 import styles from './SlideList.module.css';
 
-function SlideList() {
-  const presentation = useSelector((state: RootState) => state.presentation.presentation);
-  const activeSlideId = useSelector((state: RootState) => state.presentation.activeSlideId);
+type SlideListProps = {
+  presentation: Presentation;
+};
+
+function SlideList({ presentation }: SlideListProps) {
   const dispatch = useAppDispatch();
 
-  if (!presentation) return null;
+  const handleSelect = (slideId: string) => {
+    dispatch(setActiveSlide(slideId));
+  };
+
+  const handleContextMenu = (e: React.MouseEvent, slideId: string) => {
+    e.preventDefault();
+    if (confirm('Удалить слайд?')) {
+      dispatch(removeSlides({ slideIds: [slideId] }));
+    }
+  };
 
   return (
     <div className={styles.list}>
       {presentation.slides.map((slide, index) => (
         <div
           key={slide.id}
-          className={`${styles.item} ${slide.id === activeSlideId ? styles.active : ''}`}
-          onClick={() => dispatch(setActiveSlide(slide.id))}
+          className={`${styles.item} ${
+            slide.id === presentation.activeSlideId ? styles.active : ''
+          }`}
+          onClick={() => handleSelect(slide.id)}
+          onContextMenu={(e) => handleContextMenu(e, slide.id)}
         >
-          <span className={styles.number}>{index + 1}</span>
+          <div className={styles.number}>{index + 1}</div>
           <div className={styles.thumbnail}>
-            <SlidePreview slide={slide} isSmall />
+            <SlidePreview slide={slide} />
           </div>
-          <span className={styles.name}>{slide.name}</span>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              dispatch(removeSlides({ slideIds: [slide.id] }));
-            }}
-          >
-            ✕
-          </button>
+          <div className={styles.name}>{slide.name}</div>
         </div>
       ))}
     </div>

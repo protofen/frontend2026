@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { Slide, Background } from '../types/slide';
+import type { Slide, Background } from '../types/slide.js';
 
 type SlideViewProps = {
   slide: Slide;

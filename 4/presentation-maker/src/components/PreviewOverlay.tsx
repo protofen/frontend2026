@@ -1,28 +1,48 @@
 import { useState } from 'react';
-import type { Presentation } from '../types/presentation';
-import { Button } from './Button';
-import { SlidePreview } from './SlidePreview';
+import type { Presentation } from '../types/presentation.js';
+import { SlidePreview } from './SlidePreview.js';
+import { Button } from './Button.js';
 import styles from './PreviewOverlay.module.css';
 
-type Props = {
+type PreviewOverlayProps = {
   presentation: Presentation;
   onClose: () => void;
 };
 
-function PreviewOverlay({ presentation, onClose }: Props) {
+function PreviewOverlay({ presentation, onClose }: PreviewOverlayProps) {
   const [index, setIndex] = useState(0);
+  const slide = presentation.slides[index];
+  const total = presentation.slides.length;
+
+  const handlePrev = () => {
+    setIndex((i) => Math.max(0, i - 1));
+  };
+
+  const handleNext = () => {
+    setIndex((i) => Math.min(total - 1, i + 1));
+  };
+
+  if (!slide) return null;
 
   return (
     <div className={styles.overlay}>
       <div className={styles.content}>
-        <SlidePreview slide={presentation.slides[index]} isFullscreen />
+        <SlidePreview slide={slide} />
       </div>
       <div className={styles.controls}>
-        <Button text="←" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0} />
+        <Button
+          text="Назад"
+          onClick={handlePrev}
+          className={index === 0 ? styles.disabled : ''}
+        />
         <span className={styles.counter}>
-          {index + 1} / {presentation.slides.length}
+          {index + 1} / {total}
         </span>
-        <Button text="→" onClick={() => setIndex((i) => Math.min(presentation.slides.length - 1, i + 1))} disabled={index === presentation.slides.length - 1} />
+        <Button
+          text="Далее"
+          onClick={handleNext}
+          className={index === total - 1 ? styles.disabled : ''}
+        />
         <Button text="Закрыть" onClick={onClose} />
       </div>
     </div>

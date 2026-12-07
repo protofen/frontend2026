@@ -1,18 +1,17 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { Presentation } from '../../types/presentation';
+import type { Presentation } from '../../types/presentation.js';
+import { setPresentation } from './presentationSlice.js';
 
-interface HistoryState {
+const MAX_HISTORY_LENGTH = 100;
+
+export interface HistoryState {
   past: Presentation[];
   future: Presentation[];
-  canUndo: boolean;
-  canRedo: boolean;
 }
 
 const initialState: HistoryState = {
   past: [],
   future: [],
-  canUndo: false,
-  canRedo: false,
 };
 
 const historySlice = createSlice({
@@ -21,30 +20,28 @@ const historySlice = createSlice({
   reducers: {
     pushHistory: (state, action: PayloadAction<Presentation>) => {
       state.past.push(action.payload);
+      if (state.past.length > MAX_HISTORY_LENGTH) {
+        state.past.shift();
+      }
       state.future = [];
-      state.canUndo = true;
-      state.canRedo = false;
     },
-    undo: (state) => {
+    undo: (state, action: PayloadAction<Presentation>) => {
       if (state.past.length === 0) return;
-      const previous = state.past.pop()!;
-      state.future.unshift(previous);
-      state.canUndo = state.past.length > 0;
-      state.canRedo = true;
+      state.past.pop();
+      state.future.unshift(action.payload);
     },
-    redo: (state) => {
+    redo: (state, action: PayloadAction<Presentation>) => {
       if (state.future.length === 0) return;
-      const next = state.future.shift()!;
-      state.past.push(next);
-      state.canUndo = true;
-      state.canRedo = state.future.length > 0;
+      state.future.shift();
+      state.past.push(action.payload);
     },
     clearHistory: (state) => {
       state.past = [];
       state.future = [];
-      state.canUndo = false;
-      state.canRedo = false;
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(setPresentation, () => initialState);
   },
 });
 

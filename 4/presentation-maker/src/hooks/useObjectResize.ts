@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import type { MouseEvent, RefObject } from 'react';
-import type { Slide } from '../types/slide';
-import type { ObjectResizePreview } from '../types/interaction';
-import { resizeObjects } from '../store/slices/presentationSlice';
-import { useAppDispatch } from '../store/hooks';
-import { usePointerDrag } from './usePointerDrag';
+import type { Slide } from '../types/slide.js';
+import type { ObjectResizePreview } from '../types/interaction.js';
+import { useAppDispatch } from '../store/hooks.js';
+import { resizeObjects } from '../store/slices/presentationSlice.js';
+import { usePointerDrag } from './usePointerDrag.js';
 
 const MIN_SIZE = 30;
 const RESIZE_THRESHOLD = 1;
@@ -35,9 +35,9 @@ function useObjectResize({
   containerRef,
   onResizeEnd,
 }: UseObjectResizeParams): ObjectResize {
-  const dispatch = useAppDispatch();
   const [resizePreview, setResizePreview] = useState<ObjectResizePreview | null>(null);
   const sessionRef = useRef<ResizeSession | null>(null);
+  const dispatch = useAppDispatch();
 
   const beginResize = usePointerDrag(containerRef, {
     onMove: (move) => {
@@ -67,18 +67,16 @@ function useObjectResize({
       sessionRef.current = null;
 
       if (session?.moved) {
-        dispatch(
-          resizeObjects({
-            slideId: session.slideId,
-            resizes: [
-              {
-                id: session.objectId,
-                width: session.width,
-                height: session.height,
-              },
-            ],
-          })
-        );
+        dispatch(resizeObjects({
+          slideId: session.slideId,
+          resizes: [
+            {
+              id: session.objectId,
+              width: session.width,
+              height: session.height,
+            },
+          ],
+        }));
         onResizeEnd?.();
       }
 

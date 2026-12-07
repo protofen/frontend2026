@@ -1,14 +1,21 @@
-import type { ButtonHTMLAttributes } from 'react';
 import styles from './Button.module.css';
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  text?: string;
+type ButtonProps = {
+  text: string;
+  onClick: () => void;
+  className?: string;
+  disabled?: boolean;
 };
 
-function Button({ text, children, className, ...props }: ButtonProps) {
+function Button({ text, onClick, className, disabled = false }: ButtonProps) {
   return (
-    <button className={`${styles.button} ${className || ''}`} {...props}>
-      {text || children}
+    <button
+      type="button"
+      className={`${styles.button} ${className ?? ''}`}
+      onClick={onClick}
+      disabled={disabled}
+    >
+      {text}
     </button>
   );
 }
