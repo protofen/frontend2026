@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import type { Slide } from '../types/slide.js';
+import { useSelector } from 'react-redux';
 import { useAppDispatch } from '../store/hooks.js';
 import {
   setBackgroundColor,
@@ -10,18 +10,16 @@ import {
   addText,
   addImage,
 } from '../store/slices/presentationSlice.js';
+import { getActiveSlide, getHasSelection } from '../store/slices/selectors.js';
 import { Button } from './Button.js';
 import styles from './SlideProperties.module.css';
 
-type SlidePropertiesProps = {
-  slide: Slide;
-  hasSelection: boolean;
-};
-
 type BackgroundMode = 'color' | 'image' | 'gradient';
 
-function SlideProperties({ slide, hasSelection }: SlidePropertiesProps) {
+function SlideProperties() {
   const dispatch = useAppDispatch();
+  const slide = useSelector(getActiveSlide);
+  const hasSelection = useSelector(getHasSelection);
   const imageFileRef = useRef<HTMLInputElement | null>(null);
   const backgroundFileRef = useRef<HTMLInputElement | null>(null);
 
@@ -32,8 +30,12 @@ function SlideProperties({ slide, hasSelection }: SlidePropertiesProps) {
   const [gradientColor2, setGradientColor2] = useState('#000000');
   const [gradientAngle, setGradientAngle] = useState(0);
 
+  const slideId = slide?.id;
+  const background = slide?.background;
+
   useEffect(() => {
-    const bg = slide.background;
+    const bg = background;
+    if (!bg) return;
     if (bg.type === 'color') {
       setBgMode('color');
       setSolidColor(bg.color);
@@ -48,7 +50,9 @@ function SlideProperties({ slide, hasSelection }: SlidePropertiesProps) {
     } else {
       setBgMode('color');
     }
-  }, [slide.id, slide.background]);
+  }, [slideId, background]);
+
+  if (!slide) return null;
 
   const handleSolidColorChange = (value: string) => {
     setSolidColor(value);
@@ -70,29 +74,26 @@ function SlideProperties({ slide, hasSelection }: SlidePropertiesProps) {
     }));
   };
 
-  const handleBackgroundFileChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const input = event.target;
-      const file = input.files?.[0];
-      if (!file) return;
-      if (!file.type.startsWith('image/')) {
-        input.value = '';
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result;
-        if (typeof result !== 'string') return;
-        setBgMode('image');
-        dispatch(setBackgroundImage({ slideId: slide.id, src: result }));
-      };
-      reader.readAsDataURL(file);
-
+  const handleBackgroundFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
       input.value = '';
-    },
-    [slide.id, dispatch]
-  );
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result !== 'string') return;
+      setBgMode('image');
+      dispatch(setBackgroundImage({ slideId: slide.id, src: result }));
+    };
+    reader.readAsDataURL(file);
+
+    input.value = '';
+  };
 
   const handleClearBackground = () => {
     dispatch(clearBackground({ slideId: slide.id }));
@@ -119,35 +120,32 @@ function SlideProperties({ slide, hasSelection }: SlidePropertiesProps) {
     imageFileRef.current?.click();
   };
 
-  const handleImageFileChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const input = event.target;
-      const file = input.files?.[0];
-      if (!file) return;
-      if (!file.type.startsWith('image/')) {
-        input.value = '';
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result;
-        if (typeof result !== 'string') return;
-        dispatch(addImage({
-          slideId: slide.id,
-          imageUrl: result,
-          x: 200,
-          y: 150,
-          width: 300,
-          height: 200,
-        }));
-      };
-      reader.readAsDataURL(file);
-
+  const handleImageFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
       input.value = '';
-    },
-    [slide.id, dispatch]
-  );
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result !== 'string') return;
+      dispatch(addImage({
+        slideId: slide.id,
+        imageUrl: result,
+        x: 200,
+        y: 150,
+        width: 300,
+        height: 200,
+      }));
+    };
+    reader.readAsDataURL(file);
+
+    input.value = '';
+  };
 
   return (
     <div className={styles.panel}>

@@ -1,18 +1,18 @@
 import { useState } from 'react';
-import type { Presentation } from '../types/presentation.js';
+import { useSelector } from 'react-redux';
+import { useAppDispatch } from '../store/hooks.js';
+import { setPreviewMode } from '../store/slices/presentationSlice.js';
+import { getSlides } from '../store/slices/selectors.js';
 import { SlidePreview } from './SlidePreview.js';
 import { Button } from './Button.js';
 import styles from './PreviewOverlay.module.css';
 
-type PreviewOverlayProps = {
-  presentation: Presentation;
-  onClose: () => void;
-};
-
-function PreviewOverlay({ presentation, onClose }: PreviewOverlayProps) {
+function PreviewOverlay() {
+  const dispatch = useAppDispatch();
+  const slides = useSelector(getSlides);
   const [index, setIndex] = useState(0);
-  const slide = presentation.slides[index];
-  const total = presentation.slides.length;
+  const slide = slides[index];
+  const total = slides.length;
 
   const handlePrev = () => {
     setIndex((i) => Math.max(0, i - 1));
@@ -20,6 +20,10 @@ function PreviewOverlay({ presentation, onClose }: PreviewOverlayProps) {
 
   const handleNext = () => {
     setIndex((i) => Math.min(total - 1, i + 1));
+  };
+
+  const handleClose = () => {
+    dispatch(setPreviewMode(false));
   };
 
   if (!slide) return null;
@@ -43,7 +47,7 @@ function PreviewOverlay({ presentation, onClose }: PreviewOverlayProps) {
           onClick={handleNext}
           className={index === total - 1 ? styles.disabled : ''}
         />
-        <Button text="Закрыть" onClick={onClose} />
+        <Button text="Закрыть" onClick={handleClose} />
       </div>
     </div>
   );

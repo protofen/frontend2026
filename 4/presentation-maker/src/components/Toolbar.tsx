@@ -1,33 +1,25 @@
-import type { Presentation } from '../types/presentation.js';
+import { useSelector } from 'react-redux';
 import { useAppDispatch } from '../store/hooks.js';
 import {
   addSlide,
   setPreviewMode,
   updatePresentationName,
 } from '../store/slices/presentationSlice.js';
+import { getPresentation } from '../store/slices/selectors.js';
 import { savePresentation } from '../functions/presentation.js';
+import { useHistoryUI } from '../hooks/useHistoryUI.js';
 import { usePdfExport } from '../hooks/usePdfExport.tsx';
 import { Button } from './Button.js';
 import { TextInput } from './TextInput.js';
 import styles from './Toolbar.module.css';
 
-type ToolbarProps = {
-  presentation: Presentation;
-  canUndo: boolean;
-  canRedo: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
-};
-
-function Toolbar({
-  presentation,
-  canUndo,
-  canRedo,
-  onUndo,
-  onRedo,
-}: ToolbarProps) {
+function Toolbar() {
   const dispatch = useAppDispatch();
+  const presentation = useSelector(getPresentation);
+  const { canUndo, canRedo, onUndo, onRedo } = useHistoryUI();
   const { exportToPdf } = usePdfExport();
+
+  if (!presentation) return null;
 
   const handleNameChange = (value: string) => {
     dispatch(updatePresentationName(value));

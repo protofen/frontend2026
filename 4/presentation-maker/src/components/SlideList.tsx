@@ -1,15 +1,14 @@
-import type { Presentation } from '../types/presentation.js';
+import { useSelector } from 'react-redux';
 import { useAppDispatch } from '../store/hooks.js';
 import { setActiveSlide, removeSlides } from '../store/slices/presentationSlice.js';
+import { getSlides, getActiveSlideId } from '../store/slices/selectors.js';
 import { SlidePreview } from './SlidePreview.js';
 import styles from './SlideList.module.css';
 
-type SlideListProps = {
-  presentation: Presentation;
-};
-
-function SlideList({ presentation }: SlideListProps) {
+function SlideList() {
   const dispatch = useAppDispatch();
+  const slides = useSelector(getSlides);
+  const activeSlideId = useSelector(getActiveSlideId);
 
   const handleSelect = (slideId: string) => {
     dispatch(setActiveSlide(slideId));
@@ -24,11 +23,11 @@ function SlideList({ presentation }: SlideListProps) {
 
   return (
     <div className={styles.list}>
-      {presentation.slides.map((slide, index) => (
+      {slides.map((slide, index) => (
         <div
           key={slide.id}
           className={`${styles.item} ${
-            slide.id === presentation.activeSlideId ? styles.active : ''
+            slide.id === activeSlideId ? styles.active : ''
           }`}
           onClick={() => handleSelect(slide.id)}
           onContextMenu={(e) => handleContextMenu(e, slide.id)}

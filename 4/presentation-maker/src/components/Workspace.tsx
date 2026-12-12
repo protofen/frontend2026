@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import { useSelector } from 'react-redux';
-import type { TextObject } from '../types/objects.js';
 import { useAppDispatch } from '../store/hooks.js';
 import {
   clearSelection,
@@ -9,7 +8,11 @@ import {
   selectObject,
   toggleSelectObject,
 } from '../store/slices/presentationSlice.js';
-import { getActiveSlide, getSelectedObjectIds } from '../store/slices/selectors.js';
+import {
+  getActiveSlide,
+  getSelectedObjectIds,
+  getSelectedTextObject,
+} from '../store/slices/selectors.js';
 import { useClickSuppression } from '../hooks/useClickSuppression.js';
 import { useObjectDrag } from '../hooks/useObjectDrag.js';
 import { useObjectResize } from '../hooks/useObjectResize.js';
@@ -22,6 +25,7 @@ function Workspace() {
   const dispatch = useAppDispatch();
   const activeSlide = useSelector(getActiveSlide);
   const selectedIds = useSelector(getSelectedObjectIds);
+  const textObject = useSelector(getSelectedTextObject);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const { suppressNextClick, consumeSuppressedClick } = useClickSuppression();
@@ -81,16 +85,6 @@ function Workspace() {
     return <div className={styles.workspace}>Нет активного слайда</div>;
   }
 
-  const selectedObject =
-    selectedIds.length === 1
-      ? activeSlide.objects.find((obj) => obj.id === selectedIds[0])
-      : undefined;
-
-  const textObject: TextObject | null =
-    selectedObject && selectedObject.type === 'text' ? selectedObject : null;
-
-  const hasSelection = selectedIds.length > 0;
-
   return (
     <div className={styles.workspace}>
       <div className={styles.canvas}>
@@ -106,11 +100,7 @@ function Workspace() {
           onContainerClick={handleContainerClick}
         />
       </div>
-      {textObject ? (
-        <TextStylePanel slideId={activeSlide.id} object={textObject} />
-      ) : (
-        <SlideProperties slide={activeSlide} hasSelection={hasSelection} />
-      )}
+      {textObject ? <TextStylePanel /> : <SlideProperties />}
     </div>
   );
 }

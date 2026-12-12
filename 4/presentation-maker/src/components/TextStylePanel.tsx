@@ -1,13 +1,9 @@
-import type { TextObject } from '../types/objects.js';
+import { useSelector } from 'react-redux';
 import { useAppDispatch } from '../store/hooks.js';
 import { updateTextStyle } from '../store/slices/presentationSlice.js';
+import { getActiveSlide, getSelectedTextObject } from '../store/slices/selectors.js';
 import { Button } from './Button.js';
 import styles from './TextStylePanel.module.css';
-
-type TextStylePanelProps = {
-  slideId: string;
-  object: TextObject;
-};
 
 const FONTS = [
   'Arial',
@@ -29,13 +25,18 @@ function clampFontSize(value: number): number {
   return Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, rounded));
 }
 
-function TextStylePanel({ slideId, object }: TextStylePanelProps) {
+function TextStylePanel() {
   const dispatch = useAppDispatch();
+  const slide = useSelector(getActiveSlide);
+  const object = useSelector(getSelectedTextObject);
+
+  if (!slide || !object) return null;
+
   const { fontFamily, fontSize, fontColor } = object;
 
   const apply = (nextFontFamily: string, nextFontSize: number, nextFontColor: string) => {
     dispatch(updateTextStyle({
-      slideId,
+      slideId: slide.id,
       objectId: object.id,
       fontFamily: nextFontFamily,
       fontSize: nextFontSize,
